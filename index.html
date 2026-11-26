@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Monster LABC Genetic Game</title>
   <style>
     /* ==========================================================================
@@ -14,16 +14,28 @@
       --yellow: #ffd75c;
       --green: #8cda83;
       --red: #fa777b;
+      --vh: 1vh;
     }
 
     *, *::before, *::after {
       box-sizing: border-box;
     }
 
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: var(--ink);
+      touch-action: manipulation;
+      overflow-x: clip;
+    }
+
+    button, input {
+      font-family: inherit;
+      touch-action: manipulation;
     }
 
     :focus-visible {
@@ -35,19 +47,21 @@
        2. Game World & Layout Shell
        ========================================================================== */
     .game-world {
-      min-height: calc(100 * min(var(--vh, 1vh), 1vh));
+      min-height: calc(var(--vh) * 100);
+      min-height: 100dvh;
       background: radial-gradient(circle at 50% 25%, #5974bb 0%, #46439e 43%, #6900dc 100%);
       position: relative;
       isolation: isolate;
-      overflow: hidden;
+      overflow-x: clip;
     }
 
     .game-world::before {
       content: "";
-      position: absolute;
+      position: fixed;
       inset: 0;
       z-index: -1;
       opacity: .4;
+      pointer-events: none;
       background-image: radial-gradient(#190d66 1.4px, transparent 1.6px);
       background-size: 11px 11px;
       mask-image: linear-gradient(transparent 4%, black 70%);
@@ -55,13 +69,14 @@
 
     .game-world::after {
       content: "";
-      position: absolute;
+      position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
       height: 29%;
       z-index: -1;
       opacity: .25;
+      pointer-events: none;
       background-image: linear-gradient(#190f68 2px, transparent 2px), linear-gradient(90deg, #190f68 2px, transparent 2px);
       background-size: 19px 19px;
       mask-image: linear-gradient(transparent, black);
@@ -71,7 +86,11 @@
       width: 100%;
       max-width: 1100px;
       margin: auto;
-      padding: 24px 20px 46px;
+      padding:
+        max(20px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(40px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
     }
 
     .screen[hidden], [hidden] {
@@ -101,11 +120,14 @@
       border: 3px solid var(--ink);
       border-radius: 13px;
       box-shadow: 0 5px 0 #171326;
-      padding: 11px 20px;
+      padding: 11px 18px;
       font-weight: 700;
+      font-size: clamp(0.95rem, 1.5vw, 1.05rem);
+      color: var(--ink);
       transition: transform .13s, box-shadow .13s, filter .13s;
       cursor: pointer;
       text-align: center;
+      min-height: 46px;
     }
 
     .game-button:hover:not(:disabled) {
@@ -130,11 +152,13 @@
 
     .label-chip {
       background: #f1ede6;
+      color: var(--ink);
       border: 3px solid var(--ink);
       box-shadow: 3px 3px 0 var(--ink);
       border-radius: 9px;
       padding: 6px 12px;
       font-weight: 700;
+      font-size: clamp(0.9rem, 1.4vw, 1rem);
     }
 
     .logo {
@@ -142,33 +166,38 @@
       text-shadow: 3px 3px 0 #19152b, -2px -2px 0 #19152b, 2px -2px 0 #19152b, -2px 2px 0 #19152b, 5px 6px 0 #ef6594;
       line-height: 1.13;
       font-family: monospace, sans-serif;
-      font-size: clamp(2rem, 6vw, 4.7rem);
+      font-size: clamp(2.1rem, 7vw, 4.7rem);
       overflow-wrap: anywhere;
     }
 
     .avatar {
-      font-size: clamp(3.5rem, 12vw, 7rem);
+      font-size: clamp(2.75rem, 9vw, 6.5rem);
       filter: drop-shadow(5px 7px 0 #1a1437);
       user-select: none;
+      line-height: 1;
     }
 
     .lesson-board {
       background: #fff8e8;
       border: 3px solid var(--ink);
       border-radius: 12px;
-      padding: 18px;
+      padding: clamp(14px, 3vw, 22px);
     }
 
     .answer {
       background: #f4f0e9;
+      color: var(--ink);
       border: 3px solid var(--ink);
       border-radius: 15px;
-      padding: 15px 18px;
+      padding: 13px 16px;
       text-align: left;
       font-weight: 600;
-      min-height: 65px;
+      font-size: clamp(0.95rem, 1.5vw, 1.05rem);
+      line-height: 1.45;
+      min-height: 58px;
       box-shadow: 0 4px 0 var(--ink);
       width: 100%;
+      cursor: pointer;
     }
 
     .answer:hover:not(:disabled) { background: #ffe69b; }
@@ -177,8 +206,9 @@
     .answer:disabled { cursor: default; }
 
     .scroll-list {
-      max-height: 380px;
+      max-height: min(360px, 45dvh);
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       scrollbar-color: #6952b7 #e8e0f3;
     }
 
@@ -219,12 +249,13 @@
     }
 
     /* ==========================================================================
-       4. Utility Classes & Responsive Rules
+       4. Utility Classes & Responsive Rules (Web + Mobile + iPad Air Gen 5)
        ========================================================================== */
     .flex { display: flex; }
     .flex-col { flex-direction: column; }
     .flex-wrap { flex-wrap: wrap; }
     .items-center { align-items: center; }
+    .items-end { align-items: flex-end; }
     .justify-center { justify-content: center; }
     .justify-between { justify-content: space-between; }
     .gap-1 { gap: 4px; }
@@ -235,9 +266,11 @@
     .space-y-3 > * + * { margin-top: 12px; }
     .text-center { text-align: center; }
     .text-left { text-align: left; }
+    .text-white { color: #ffffff; }
     .font-bold { font-weight: 700; }
     .font-extrabold { font-weight: 800; }
     .font-semibold { font-weight: 600; }
+    .leading-relaxed { line-height: 1.65; }
     .w-full { width: 100%; }
     .mx-auto { margin-left: auto; margin-right: auto; }
     .max-w-xs { max-width: 320px; }
@@ -248,10 +281,13 @@
     .max-w-3xl { max-width: 768px; }
     .max-w-4xl { max-width: 896px; }
     .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
     .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .rounded-xl { border-radius: 12px; }
+    .rounded-lg { border-radius: 8px; }
     .bg-white { background-color: #fff; }
+    .p-1 { padding: 4px; }
     .p-3 { padding: 12px; }
     .p-5 { padding: 20px; }
     .p-6 { padding: 24px; }
@@ -259,7 +295,9 @@
     .p-8 { padding: 32px; }
     .p-10 { padding: 40px; }
     .px-2 { padding-left: 8px; padding-right: 8px; }
+    .py-4 { padding-top: 16px; padding-bottom: 16px; }
     .py-10 { padding-top: 40px; padding-bottom: 40px; }
+    .pr-2 { padding-right: 8px; }
     .mt-2 { margin-top: 8px; }
     .mt-3 { margin-top: 12px; }
     .mt-4 { margin-top: 16px; }
@@ -273,27 +311,84 @@
     .mb-5 { margin-bottom: 20px; }
     .mb-6 { margin-bottom: 24px; }
     .mb-7 { margin-bottom: 28px; }
+    .my-2 { margin-top: 8px; margin-bottom: 8px; }
     .my-3 { margin-top: 12px; margin-bottom: 12px; }
     .my-5 { margin-top: 20px; margin-bottom: 20px; }
-    .text-5xl { font-size: 3rem; }
-    .text-7xl { font-size: 4.5rem; }
-    .text-3xl { font-size: 1.875rem; }
-    .text-4xl { font-size: 2.25rem; }
+    .text-2xl { font-size: clamp(1.25rem, 2.2vw, 1.5rem); }
+    .text-xl { font-size: clamp(1.05rem, 1.8vw, 1.25rem); }
+    .text-base { font-size: clamp(0.95rem, 1.4vw, 1rem); }
+    .text-3xl { font-size: clamp(1.5rem, 3vw, 1.875rem); }
+    .text-4xl { font-size: clamp(1.85rem, 3.5vw, 2.25rem); }
+    .text-5xl { font-size: clamp(2.25rem, 4.5vw, 3rem); }
+    .text-7xl { font-size: clamp(3.25rem, 7vw, 4.5rem); }
     .text-sm { font-size: 0.875rem; }
     .inline-block { display: inline-block; }
     .block { display: block; }
     .outline-none { outline: none; }
     .min-h-7 { min-height: 28px; }
+    .min-w-36 { min-width: 9rem; }
     .text-red-800 { color: #991b1b; }
+    .text-purple-hint { color: #6550a4; }
+    .text-muted { color: #504b69; }
+    .text-body { color: #29233b; }
     .break-all { word-break: break-all; }
     .whitespace-nowrap { white-space: nowrap; }
     .flex-1 { flex: 1 1 0%; }
     .w-44 { width: 11rem; }
+    .fixed { position: fixed; }
+    .bottom-5 { bottom: max(20px, env(safe-area-inset-bottom)); }
+    .left-1\/2 { left: 50%; }
+    .-translate-x-1\/2 { transform: translateX(-50%); }
+    .z-30 { z-index: 30; }
+    .max-w-toast { max-width: min(92vw, 540px); width: max-content; }
 
-    @media (max-width: 640px) {
-      .stage { padding: 16px 14px 38px; }
-      .pixel-panel { box-shadow: 4px 4px 0 #151226; }
-      .game-button { padding: 10px 12px; }
+    /* iPad Air Gen 5 (768px - 1180px) & Tablet tuning */
+    @media (min-width: 640px) and (max-width: 1180px) {
+      .stage {
+        max-width: 920px;
+        padding-top: 24px;
+        padding-bottom: 44px;
+      }
+      .pixel-panel {
+        padding: 28px;
+      }
+      .answer {
+        min-height: 62px;
+        padding: 14px 16px;
+      }
+    }
+
+    /* Mobile phones (< 640px) */
+    @media (max-width: 639px) {
+      .stage {
+        padding:
+          max(14px, env(safe-area-inset-top))
+          12px
+          max(34px, env(safe-area-inset-bottom))
+          12px;
+      }
+      .pixel-panel {
+        padding: 16px 14px;
+        border-width: 3px;
+        box-shadow: 4px 4px 0 #151226, inset 0 0 0 2px #ffffff8a;
+      }
+      .game-button {
+        padding: 10px 12px;
+        min-height: 44px;
+      }
+      .label-chip {
+        padding: 5px 10px;
+      }
+      .menu-hero-row {
+        gap: 10px;
+      }
+      .menu-btn-col {
+        width: 9.5rem;
+        gap: 10px;
+      }
+      .lesson-chip-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (min-width: 640px) {
@@ -310,43 +405,43 @@
   <main class="stage">
     <!-- ==================== 1. Main Menu ==================== -->
     <section id="menu" class="screen text-center">
-      <div class="flex items-center justify-center gap-3 mb-4">
-        <span aria-hidden="true" class="text-5xl">👾</span>
-        <span class="label-chip" style="background: rgb(241, 237, 230); color: rgb(25, 21, 43); font-size: 16px;">ภารกิจห้องทดลองพันธุศาสตร์</span>
-        <span aria-hidden="true" class="text-5xl">🧬</span>
+      <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-4">
+        <span aria-hidden="true" class="text-4xl sm:text-5xl">👾</span>
+        <span class="label-chip">ภารกิจห้องทดลองพันธุศาสตร์</span>
+        <span aria-hidden="true" class="text-4xl sm:text-5xl">🧬</span>
       </div>
-      <h1 class="logo font-extrabold max-w-4xl mx-auto" style="color: rgb(255, 226, 105); font-size: 32px;">GENETIC LAB</h1>
-      <p class="text-white font-semibold mt-5 mb-7" style="font-size: 16px;">เรียนรู้ยีน ลุยโจทย์ เก็บดาวให้ครบ 20 ข้อ!</p>
-      <div class="flex items-end justify-center gap-4 sm:gap-10 max-w-3xl mx-auto">
+      <h1 class="logo font-extrabold max-w-4xl mx-auto">GENETIC LAB</h1>
+      <p class="text-white font-semibold mt-4 mb-6 sm:mt-5 sm:mb-7 text-base">เรียนรู้ยีน ลุยโจทย์ เก็บดาวให้ครบ 20 ข้อ!</p>
+      <div class="menu-hero-row flex items-end justify-center gap-3 sm:gap-10 max-w-3xl mx-auto">
         <span aria-hidden="true" class="avatar">🧑</span>
-        <div class="flex flex-col gap-4 w-44 sm:w-56 mb-2">
-          <button id="menu-start" class="game-button mint" type="button" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">▶ เริ่มเกม</button>
-          <button id="menu-saves" class="game-button gold" type="button" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">📜 เลือกเซฟเกม</button>
-          <button id="menu-exit" class="game-button coral" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">✕ ออก</button>
+        <div class="menu-btn-col flex flex-col gap-3 sm:gap-4 w-44 sm:w-56 mb-2">
+          <button id="menu-start" class="game-button mint" type="button">▶ เริ่มเกม</button>
+          <button id="menu-saves" class="game-button gold" type="button">📜 เลือกเซฟเกม</button>
+          <button id="menu-exit" class="game-button coral" type="button">✕ ออก</button>
         </div>
         <span aria-hidden="true" class="avatar">👩‍🔬</span>
       </div>
-      <div class="mt-10 text-4xl" aria-hidden="true">⭐ 🏆 ⭐</div>
+      <div class="mt-8 sm:mt-10 text-3xl sm:text-4xl" aria-hidden="true">⭐ 🏆 ⭐</div>
 
-      <div class="lesson-board mt-8 max-w-lg mx-auto py-4 text-center" style="background: rgba(255, 255, 255, 0.12); border: 3px dashed var(--yellow);">
-        <span style="font-size: 2rem;">🧪 🧬 🔬</span>
-        <p style="color: #ffd75c; font-weight: bold; margin-top: 6px;">Offline Genetics Edition v1.0</p>
+      <div class="lesson-board mt-6 sm:mt-8 max-w-lg mx-auto py-4 text-center" style="background: rgba(255, 255, 255, 0.12); border: 3px dashed var(--yellow);">
+        <span class="text-3xl">🧪 🧬 🔬</span>
+        <p class="font-bold mt-2" style="color: #ffd75c;">Offline Genetics Edition v1.0</p>
       </div>
     </section>
 
     <!-- ==================== 2. Name Input ==================== -->
     <section id="name-screen" class="screen max-w-xl mx-auto" hidden="">
-      <div class="pixel-panel p-6 sm:p-10 mt-6">
+      <div class="pixel-panel p-6 sm:p-10 mt-4 sm:mt-6">
         <div class="text-center text-5xl mb-3" aria-hidden="true">📋 👾</div>
-        <h2 class="text-center font-bold mb-5" style="color: rgb(25, 21, 43); font-size: 24px;">ตั้งชื่อผู้เล่น</h2>
+        <h2 class="text-center font-bold mb-5 text-2xl">ตั้งชื่อผู้เล่น</h2>
         <form id="name-form" novalidate="">
-          <label for="player-name" class="block font-semibold mb-2" style="color: rgb(25, 21, 43); font-size: 16px;">ชื่อของคุณ</label>
-          <input id="player-name" class="block w-full rounded-xl border-[3px] border-[#19152b] bg-white p-3 outline-none" autocomplete="off" maxlength="100" placeholder="กรอกชื่อผู้เล่น" style="background: rgb(255, 255, 255); color: rgb(25, 21, 43); font-size: 16px;">
-          <p class="mt-2" style="color: rgb(80, 75, 105); font-size: 16px;">ชื่อไม่เกิน 20 ตัวอักษร · เซฟได้สูงสุด 30 คน</p>
-          <p id="name-error" role="alert" class="text-red-800 font-bold min-h-7 mt-2"></p>
+          <label for="player-name" class="block font-semibold mb-2 text-base">ชื่อของคุณ</label>
+          <input id="player-name" class="block w-full rounded-xl bg-white p-3 outline-none text-base" style="border: 3px solid var(--ink); color: var(--ink);" autocomplete="off" maxlength="100" placeholder="กรอกชื่อผู้เล่น">
+          <p class="mt-2 text-muted text-sm">ชื่อไม่เกิน 20 ตัวอักษร · เซฟได้สูงสุด 30 คน</p>
+          <p id="name-error" role="alert" class="text-red-800 font-bold min-h-7 mt-2 text-sm"></p>
           <div class="flex gap-3 mt-4">
-            <button id="name-back" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">ย้อนกลับ</button>
-            <button class="game-button mint flex-1" type="submit" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">เริ่มเล่น</button>
+            <button id="name-back" class="game-button coral flex-1" type="button">ย้อนกลับ</button>
+            <button class="game-button mint flex-1" type="submit">เริ่มเล่น</button>
           </div>
         </form>
       </div>
@@ -355,36 +450,36 @@
     <!-- ==================== 3. Save Selection ==================== -->
     <section id="saves-screen" class="screen max-w-2xl mx-auto" hidden="">
       <div class="pixel-panel p-5 sm:p-8">
-        <h2 class="font-bold mb-2" style="color: rgb(25, 21, 43); font-size: 24px;">📜 เลือกเซฟเกม</h2>
-        <p class="mb-4" style="color: rgb(80, 75, 105); font-size: 16px;">เลือกผู้เล่นเพื่อเล่นต่อ หรือดูผลของเซฟที่เล่นจบแล้ว</p>
+        <h2 class="font-bold mb-2 text-2xl">📜 เลือกเซฟเกม</h2>
+        <p class="mb-4 text-muted text-base">เลือกผู้เล่นเพื่อเล่นต่อ หรือดูผลของเซฟที่เล่นจบแล้ว</p>
         <div id="save-list" class="scroll-list space-y-3 pr-2" role="list" aria-label="รายการเซฟเกม"></div>
-        <p id="save-empty" class="text-center py-10" hidden="" style="color: rgb(80, 75, 105); font-size: 16px;">ยังไม่มีเซฟเกม เริ่มเกมเพื่อสร้างเซฟแรกได้เลย!</p>
+        <p id="save-empty" class="text-center py-10 text-muted text-base" hidden="">ยังไม่มีเซฟเกม เริ่มเกมเพื่อสร้างเซฟแรกได้เลย!</p>
         <div class="flex flex-wrap gap-3 mt-6">
-          <button id="saves-back" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">กลับเมนู</button>
-          <button id="saves-play" class="game-button mint flex-1" type="button" disabled="" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">เริ่มเล่น</button>
+          <button id="saves-back" class="game-button coral flex-1" type="button">กลับเมนู</button>
+          <button id="saves-play" class="game-button mint flex-1" type="button" disabled="">เริ่มเล่น</button>
         </div>
       </div>
     </section>
 
-  <!-- ==================== 4. Lesson / Tutorial ==================== -->
+    <!-- ==================== 4. Lesson / Tutorial ==================== -->
     <section id="lesson-screen" class="screen max-w-3xl mx-auto" hidden="">
       <div class="pixel-panel p-5 sm:p-9">
         <div class="flex justify-between items-center gap-2 mb-4">
-          <span class="label-chip" style="background: rgb(241, 237, 230); color: rgb(25, 21, 43); font-size: 16px;">📖 คู่มือห้องทดลอง</span>
+          <span class="label-chip">📖 คู่มือห้องทดลอง</span>
           <span id="lesson-counter" class="label-chip" aria-live="polite"></span>
         </div>
-        <h2 class="font-bold mb-5" style="color: rgb(25, 21, 43); font-size: 24px;">เตรียมตัวก่อนออกสำรวจยีน!</h2>
+        <h2 class="font-bold mb-5 text-2xl">เตรียมตัวก่อนออกสำรวจยีน!</h2>
         <div id="lessons" class="space-y-3">
           <!-- หน้าที่ 1: อธิบายละเอียดสำหรับเด็ก ป.5 - ม.3 -->
           <article class="lesson-page lesson-board">
-            <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">1. จีโนไทป์และฟีโนไทป์</h3>
-            <p class="leading-relaxed mb-3" style="color: rgb(41, 35, 59); font-size: 16px;">
+            <h3 class="font-bold mb-3 text-xl">1. จีโนไทป์และฟีโนไทป์</h3>
+            <p class="leading-relaxed mb-3 text-body text-base">
               ลองนึกภาพว่ายีนเป็นเหมือนการ์ดคำสั่งที่ได้รับจาก <b>พ่อ 1 ใบ + แม่ 1 ใบ</b> รวมกันเป็นคู่เสมอ โดยตัวอักษรพิมพ์ใหญ่ (เช่น <b>T</b>) คือ <b>ยีนเด่น</b> ที่ข่มยีนด้อยได้ แค่มีตัวใหญ่โผล่มาตัวเดียวก็แสดงลักษณะเด่นได้ ส่วนตัวอักษรพิมพ์เล็ก (เช่น <b>t</b>) คือ <b>ยีนด้อย</b> ที่ต้องอยู่คู่กันแบบ <b>tt</b> เท่านั้นถึงจะแสดงออก
             </p>
-            <p class="leading-relaxed" style="color: rgb(41, 35, 59); font-size: 16px;">
+            <p class="leading-relaxed text-body text-base">
               <b>จีโนไทป์ (Genotype)</b> คือรูปแบบคู่ยีนที่ซ่อนอยู่ข้างใน เช่น <b>TT</b> (พันธุ์แท้เด่น), <b>Tt</b> (พันธุ์ทาง) หรือ <b>tt</b> (พันธุ์แท้ด้อย) ส่วน <b>ฟีโนไทป์ (Phenotype)</b> คือลักษณะภายนอกที่เรามองเห็น เช่น ต้นสูงหรือต้นเตี้ย
             </p>
-            <div class="mt-5 grid grid-cols-2 gap-3 text-center font-bold">
+            <div class="lesson-chip-grid mt-5 grid grid-cols-2 gap-3 text-center font-bold">
               <div class="label-chip">TT / Tt → 🌱 ต้นสูง</div>
               <div class="label-chip">tt → 🌿 ต้นเตี้ย</div>
             </div>
@@ -392,8 +487,8 @@
 
           <!-- หน้าที่ 2: แผนผังลากเส้นจับคู่แบบภาพตัวอย่าง -->
           <article class="lesson-page lesson-board" hidden="">
-            <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">2. ผสมยีนด้วยการลากเส้นจับคู่</h3>
-            <p class="leading-relaxed mb-3" style="color: rgb(41, 35, 59); font-size: 16px;">
+            <h3 class="font-bold mb-3 text-xl">2. ผสมยีนด้วยการลากเส้นจับคู่</h3>
+            <p class="leading-relaxed mb-3 text-body text-base">
               เวลาผสมพันธุ์ ยีนคู่ของพ่อและแม่จะแยกออกเป็นเซลล์สืบพันธุ์ทีละตัว แล้วลากเส้นจับคู่ข้ามฝั่งกันให้ครบทุกคู่ ตัวอย่าง <b>TT × tt</b> (TT = ต้นสูงพันธุ์แท้, tt = ต้นเตี้ยพันธุ์แท้, Tt = ต้นสูงพันธุ์ทาง) จะได้ลูกรุ่นที่ 1 เป็น <b>Tt</b> ทั้งหมด
             </p>
             <div class="bg-white rounded-xl p-3 my-2" style="border: 2px solid var(--ink);">
@@ -417,7 +512,6 @@
                 <line x1="390" y1="72" x2="360" y2="108" stroke="#19152b" stroke-width="2" marker-end="url(#arrow-lesson)"/>
                 <line x1="400" y1="72" x2="430" y2="108" stroke="#19152b" stroke-width="2" marker-end="url(#arrow-lesson)"/>
 
-                <!-- เส้นลากจับคู่ไปยังลูกรุ่นที่ 1 ทั้ง 4 ตัว -->
                 <polyline points="168,154 168,184 180,194" fill="none" stroke="#19152b" stroke-width="2"/>
                 <polyline points="358,154 190,184 180,194" fill="none" stroke="#19152b" stroke-width="2"/>
 
@@ -430,7 +524,6 @@
                 <polyline points="242,154 412,184 420,194" fill="none" stroke="#19152b" stroke-width="2"/>
                 <polyline points="432,154 428,184 420,194" fill="none" stroke="#19152b" stroke-width="2"/>
 
-                <!-- เซลล์สืบพันธุ์ -->
                 <circle cx="168" cy="133" r="20" fill="#d9dce3" stroke="#19152b" stroke-width="2.2"/>
                 <text x="168" y="139" text-anchor="middle" font-size="16" font-weight="800" fill="#19152b">T</text>
 
@@ -443,7 +536,6 @@
                 <circle cx="432" cy="133" r="20" fill="#d9dce3" stroke="#19152b" stroke-width="2.2"/>
                 <text x="432" y="139" text-anchor="middle" font-size="16" font-weight="800" fill="#19152b">t</text>
 
-                <!-- ลูกรุ่นที่ 1 -->
                 <text x="16" y="218" font-size="14" font-weight="700" fill="#19152b">ลูกรุ่นที่ 1</text>
 
                 <circle cx="180" cy="213" r="19" fill="#e53935" stroke="#19152b" stroke-width="2.2"/>
@@ -463,49 +555,49 @@
 
           <!-- หน้าที่ 3: อธิบายการนับช่องและคำนวณเปอร์เซ็นต์ให้ละเอียดขึ้น -->
           <article class="lesson-page lesson-board" hidden="">
-            <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">3. อ่านผลและคำนวณเปอร์เซ็นต์</h3>
-            <p class="leading-relaxed mb-3" style="color: rgb(41, 35, 59); font-size: 16px;">
+            <h3 class="font-bold mb-3 text-xl">3. อ่านผลและคำนวณเปอร์เซ็นต์</h3>
+            <p class="leading-relaxed mb-3 text-body text-base">
               เมื่อได้ผลลัพธ์ครบ <b>4 แบบ</b> ให้นับจำนวนช่องที่ตรงกับสิ่งที่โจทย์ถาม แล้วหารด้วย 4 แล้วคูณ 100 (จำง่ายๆ คือ <b>1 ช่อง = 25%</b>, <b>2 ช่อง = 50%</b>, <b>3 ช่อง = 75%</b> และ <b>4 ช่อง = 100%</b>)
             </p>
-            <p class="leading-relaxed" style="color: rgb(41, 35, 59); font-size: 16px;">
+            <p class="leading-relaxed text-body text-base">
               ตัวอย่าง <b>Tt × Tt</b> จะได้ผลลัพธ์ 4 แบบคือ <b>TT, Tt, Tt, tt</b> แบ่งเป็น <b>TT 1 ช่อง (25%)</b>, <b>Tt 2 ช่อง (50%)</b> และ <b>tt 1 ช่อง (25%)</b> จึงได้สัดส่วนจีโนไทป์ <b>TT : Tt : tt = 1 : 2 : 1</b> และเมื่อดูฟีโนไทป์ จะเป็นต้นสูง (TT + Tt) <b>3 ช่อง (75%)</b> กับต้นเตี้ย (tt) <b>1 ช่อง (25%)</b>
             </p>
             <div class="mt-5 text-center text-3xl" aria-hidden="true">🧬 1 : 2 : 1 ⭐</div>
           </article>
         </div>
-        <p id="lesson-tap-hint" class="text-center mt-5" style="color: rgb(101, 80, 164); font-size: 16px;">แตะพื้นที่บทเรียนเพื่ออ่านหน้าถัดไป →</p>
-        <button id="lesson-quiz" class="game-button mint w-full mt-5" type="button" hidden="" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">เริ่มทำแบบทดสอบ ▶</button>
+        <p id="lesson-tap-hint" class="text-center mt-5 font-semibold text-purple-hint text-base">แตะพื้นที่บทเรียนเพื่ออ่านหน้าถัดไป →</p>
+        <button id="lesson-quiz" class="game-button mint w-full mt-5" type="button" hidden="">เริ่มทำแบบทดสอบ ▶</button>
       </div>
     </section>
 
     <!-- ==================== 5. Quiz Screen ==================== -->
     <section id="quiz-screen" class="screen max-w-3xl mx-auto" hidden="">
-      <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
+      <div class="flex flex-wrap justify-between items-center gap-2 sm:gap-3 mb-4 sm:mb-5">
         <span class="label-chip">❤️ <span id="quiz-player"></span></span>
         <span class="label-chip">🏆 <span id="quiz-score"></span></span>
         <span class="label-chip">⭐ <span id="quiz-count"></span></span>
       </div>
-      <div class="progress-track mb-5">
+      <div class="progress-track mb-4 sm:mb-5">
         <div id="quiz-progress" class="progress-fill"></div>
       </div>
       <div class="pixel-panel p-5 sm:p-8">
-        <p id="quiz-level" class="font-bold text-[#6550a4] mb-2"></p>
-        <h2 id="quiz-question" class="font-bold leading-relaxed mb-6" style="font-size: clamp(1.15rem, 2.6vw, 1.55rem)"></h2>
-        <div id="quiz-options" class="grid sm:grid-cols-2 gap-4"></div>
-        <div id="feedback" class="lesson-board mt-6" aria-live="polite" hidden="">
-          <p id="feedback-verdict" class="font-extrabold mb-2"></p>
-          <p id="feedback-explanation"></p>
+        <p id="quiz-level" class="font-bold text-purple-hint mb-2 text-base"></p>
+        <h2 id="quiz-question" class="font-bold leading-relaxed mb-5 sm:mb-6" style="font-size: clamp(1.1rem, 2.4vw, 1.55rem)"></h2>
+        <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
+        <div id="feedback" class="lesson-board mt-5 sm:mt-6" aria-live="polite" hidden="">
+          <p id="feedback-verdict" class="font-extrabold mb-2 text-base"></p>
+          <p id="feedback-explanation" class="leading-relaxed text-base"></p>
         </div>
-        <button id="quiz-next" class="game-button gold w-full mt-5" type="button" hidden="" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">ข้อถัดไป →</button>
+        <button id="quiz-next" class="game-button gold w-full mt-5" type="button" hidden="">ข้อถัดไป →</button>
       </div>
-      <div class="flex flex-wrap gap-3 mt-6">
-        <button id="quiz-save" class="game-button gold flex-1" type="button" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">💾 บันทึก / กลับเมนู</button>
-        <button id="quiz-pause" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">⏸ หยุดเกม</button>
+      <div class="flex flex-wrap gap-3 mt-5 sm:mt-6">
+        <button id="quiz-save" class="game-button gold flex-1" type="button">💾 บันทึก / กลับเมนู</button>
+        <button id="quiz-pause" class="game-button coral flex-1" type="button">⏸ หยุดเกม</button>
       </div>
-      <div id="pause-panel" class="pixel-panel p-7 text-center mt-5" hidden="">
-        <h2 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 24px;">⏸ หยุดเกมชั่วคราว</h2>
-        <p class="mb-5" style="color: rgb(80, 75, 105); font-size: 16px;">ความคืบหน้าของคุณยังอยู่ที่ข้อเดิม</p>
-        <button id="quiz-resume" class="game-button mint" type="button" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">▶ เล่นต่อ</button>
+      <div id="pause-panel" class="pixel-panel p-6 sm:p-7 text-center mt-5" hidden="">
+        <h2 class="font-bold mb-3 text-2xl">⏸ หยุดเกมชั่วคราว</h2>
+        <p class="mb-5 text-muted text-base">ความคืบหน้าของคุณยังอยู่ที่ข้อเดิม</p>
+        <button id="quiz-resume" class="game-button mint" type="button">▶ เล่นต่อ</button>
       </div>
     </section>
 
@@ -513,12 +605,12 @@
     <section id="result-screen" class="screen max-w-3xl mx-auto" hidden="">
       <div class="pixel-panel p-6 sm:p-10 text-center">
         <div id="result-icon" class="text-7xl mb-2" aria-hidden="true">🏆</div>
-        <h2 class="font-bold" style="color: rgb(25, 21, 43); font-size: 24px;">ภารกิจสำเร็จ!</h2>
+        <h2 class="font-bold text-2xl">ภารกิจสำเร็จ!</h2>
         <p id="result-score" class="font-extrabold my-3" style="font-size: clamp(2.5rem, 8vw, 5rem)" aria-live="polite"></p>
-        <p id="result-rank" class="label-chip inline-block mb-7"></p>
-        <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">📜 อันดับผู้เล่นทั้งหมด</h3>
+        <p id="result-rank" class="label-chip inline-block mb-6 sm:mb-7"></p>
+        <h3 class="font-bold mb-3 text-xl">📜 อันดับผู้เล่นทั้งหมด</h3>
         <div id="leaderboard" class="scroll-list text-left space-y-2 max-w-lg mx-auto"></div>
-        <button id="result-home" class="game-button gold mt-8" type="button" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">กลับหน้าเมนู</button>
+        <button id="result-home" class="game-button gold mt-6 sm:mt-8" type="button">กลับหน้าเมนู</button>
       </div>
     </section>
   </main>
@@ -527,31 +619,31 @@
   <div id="modal" class="modal-shade" hidden="">
     <div class="pixel-panel p-6 sm:p-8 w-full max-w-md text-center" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="text-5xl mb-2" aria-hidden="true">⚠️</div>
-      <h2 id="modal-title" class="font-bold" style="color: rgb(25, 21, 43); font-size: 24px;">ยืนยันการทำรายการ</h2>
-      <p id="modal-message" class="my-5"></p>
+      <h2 id="modal-title" class="font-bold text-2xl">ยืนยันการทำรายการ</h2>
+      <p id="modal-message" class="my-5 text-base"></p>
       <div class="flex gap-3">
-        <button id="modal-cancel" class="game-button cream flex-1" type="button" style="background: rgb(247, 240, 220); color: rgb(25, 21, 43); font-size: 16px;">ยกเลิก</button>
-        <button id="modal-confirm" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">ยืนยัน</button>
+        <button id="modal-cancel" class="game-button cream flex-1" type="button">ยกเลิก</button>
+        <button id="modal-confirm" class="game-button coral flex-1" type="button">ยืนยัน</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 label-chip max-w-[90%] text-center" hidden=""></div>
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 label-chip max-w-toast text-center" hidden=""></div>
 
   <template id="save-template">
     <div class="save-row flex flex-wrap items-center gap-3" role="listitem">
-      <button type="button" class="save-select flex-1 min-w-36 text-left rounded-lg p-1 focus-visible:outline">
-        <span class="save-name block font-bold"></span>
-        <span class="save-status block text-sm"></span>
+      <button type="button" class="save-select flex-1 min-w-36 text-left rounded-lg p-1 focus-visible:outline" style="background: transparent; border: none; color: inherit; cursor: pointer;">
+        <span class="save-name block font-bold text-base"></span>
+        <span class="save-status block text-sm text-muted"></span>
       </button>
       <button class="game-button coral save-delete" type="button">ลบ</button>
     </div>
   </template>
 
   <template id="leader-template">
-    <div class="save-row flex justify-between gap-4">
-      <span class="leader-name font-bold break-all"></span>
-      <span class="leader-score whitespace-nowrap font-bold"></span>
+    <div class="save-row flex justify-between items-center gap-4">
+      <span class="leader-name font-bold break-all text-base"></span>
+      <span class="leader-score whitespace-nowrap font-bold text-base"></span>
     </div>
   </template>
 
@@ -607,6 +699,11 @@
     let modalAction = null;
     let modalReturnFocus = null;
     let toastTimer;
+
+    function syncViewportHeight() {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty("--vh", `${vh}px`);
+    }
 
     function load() {
       try {
@@ -970,6 +1067,10 @@
         nextQuestion();
       }
     });
+
+    syncViewportHeight();
+    window.addEventListener("resize", syncViewportHeight);
+    window.addEventListener("orientationchange", syncViewportHeight);
 
     load();
     show("menu");
