@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monster LABC Genetic Game</title>
+  <style>
+    /* ==========================================================================
+       1. Theme Variables & Base Reset
+       ========================================================================== */
+    :root {
+      --ink: #19152b;
+      --paper: #f7f0dc;
+      --yellow: #ffd75c;
+      --green: #8cda83;
+      --red: #fa777b;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+    }
+
+    :focus-visible {
+      outline: 4px solid #ffdf65;
+      outline-offset: 4px;
+    }
+
+    /* ==========================================================================
+       2. Game World & Layout Shell
+       ========================================================================== */
+    .game-world {
+      min-height: calc(100 * min(var(--vh, 1vh), 1vh));
+      background: radial-gradient(circle at 50% 25%, #5974bb 0%, #46439e 43%, #6900dc 100%);
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+    }
+
+    .game-world::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      opacity: .4;
+      background-image: radial-gradient(#190d66 1.4px, transparent 1.6px);
+      background-size: 11px 11px;
+      mask-image: linear-gradient(transparent 4%, black 70%);
+    }
+
+    .game-world::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 29%;
+      z-index: -1;
+      opacity: .25;
+      background-image: linear-gradient(#190f68 2px, transparent 2px), linear-gradient(90deg, #190f68 2px, transparent 2px);
+      background-size: 19px 19px;
+      mask-image: linear-gradient(transparent, black);
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 1100px;
+      margin: auto;
+      padding: 24px 20px 46px;
+    }
+
+    .screen[hidden], [hidden] {
+      display: none !important;
+    }
+
+    .screen {
+      animation: pop .25s ease-out;
+    }
+
+    @keyframes pop {
+      from { opacity: 0; transform: translateY(12px) scale(.98); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ==========================================================================
+       3. UI Components (Panels, Buttons, Chips, Quiz & Modals)
+       ========================================================================== */
+    .pixel-panel {
+      border: 4px solid var(--ink);
+      box-shadow: 7px 7px 0 #151226, inset 0 0 0 3px #ffffff8a;
+      border-radius: 16px;
+      background: var(--paper);
+    }
+
+    .game-button {
+      border: 3px solid var(--ink);
+      border-radius: 13px;
+      box-shadow: 0 5px 0 #171326;
+      padding: 11px 20px;
+      font-weight: 700;
+      transition: transform .13s, box-shadow .13s, filter .13s;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .game-button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
+    }
+
+    .game-button:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #171326;
+    }
+
+    .game-button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .cream { background: var(--paper); }
+    .gold { background: var(--yellow); }
+    .mint { background: var(--green); }
+    .coral { background: var(--red); }
+
+    .label-chip {
+      background: #f1ede6;
+      border: 3px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      border-radius: 9px;
+      padding: 6px 12px;
+      font-weight: 700;
+    }
+
+    .logo {
+      color: #ffe269;
+      text-shadow: 3px 3px 0 #19152b, -2px -2px 0 #19152b, 2px -2px 0 #19152b, -2px 2px 0 #19152b, 5px 6px 0 #ef6594;
+      line-height: 1.13;
+      font-family: monospace, sans-serif;
+      font-size: clamp(2rem, 6vw, 4.7rem);
+      overflow-wrap: anywhere;
+    }
+
+    .avatar {
+      font-size: clamp(3.5rem, 12vw, 7rem);
+      filter: drop-shadow(5px 7px 0 #1a1437);
+      user-select: none;
+    }
+
+    .lesson-board {
+      background: #fff8e8;
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .answer {
+      background: #f4f0e9;
+      border: 3px solid var(--ink);
+      border-radius: 15px;
+      padding: 15px 18px;
+      text-align: left;
+      font-weight: 600;
+      min-height: 65px;
+      box-shadow: 0 4px 0 var(--ink);
+      width: 100%;
+    }
+
+    .answer:hover:not(:disabled) { background: #ffe69b; }
+    .answer.correct { background: #97df91; }
+    .answer.wrong { background: #f59191; }
+    .answer:disabled { cursor: default; }
+
+    .scroll-list {
+      max-height: 380px;
+      overflow-y: auto;
+      scrollbar-color: #6952b7 #e8e0f3;
+    }
+
+    .save-row {
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      background: white;
+      padding: 12px;
+    }
+
+    .save-row.active {
+      background: #fff0a6;
+      outline: 3px solid #ffc53d;
+    }
+
+    .modal-shade {
+      position: fixed;
+      inset: 0;
+      background: #110e28b8;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+
+    .progress-track {
+      height: 15px;
+      border: 2px solid var(--ink);
+      border-radius: 20px;
+      overflow: hidden;
+      background: #ded6e9;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #ffd75c;
+      transition: width .25s;
+    }
+
+    /* ==========================================================================
+       4. Utility Classes & Responsive Rules
+       ========================================================================== */
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 4px; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    .gap-4 { gap: 16px; }
+    .space-y-2 > * + * { margin-top: 8px; }
+    .space-y-3 > * + * { margin-top: 12px; }
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .font-semibold { font-weight: 600; }
+    .w-full { width: 100%; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .max-w-xs { max-width: 320px; }
+    .max-w-md { max-width: 448px; }
+    .max-w-lg { max-width: 512px; }
+    .max-w-xl { max-width: 576px; }
+    .max-w-2xl { max-width: 672px; }
+    .max-w-3xl { max-width: 768px; }
+    .max-w-4xl { max-width: 896px; }
+    .grid { display: grid; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rounded-xl { border-radius: 12px; }
+    .bg-white { background-color: #fff; }
+    .p-3 { padding: 12px; }
+    .p-5 { padding: 20px; }
+    .p-6 { padding: 24px; }
+    .p-7 { padding: 28px; }
+    .p-8 { padding: 32px; }
+    .p-10 { padding: 40px; }
+    .px-2 { padding-left: 8px; padding-right: 8px; }
+    .py-10 { padding-top: 40px; padding-bottom: 40px; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .mt-4 { margin-top: 16px; }
+    .mt-5 { margin-top: 20px; }
+    .mt-6 { margin-top: 24px; }
+    .mt-8 { margin-top: 32px; }
+    .mt-10 { margin-top: 40px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mb-3 { margin-bottom: 12px; }
+    .mb-4 { margin-bottom: 16px; }
+    .mb-5 { margin-bottom: 20px; }
+    .mb-6 { margin-bottom: 24px; }
+    .mb-7 { margin-bottom: 28px; }
+    .my-3 { margin-top: 12px; margin-bottom: 12px; }
+    .my-5 { margin-top: 20px; margin-bottom: 20px; }
+    .text-5xl { font-size: 3rem; }
+    .text-7xl { font-size: 4.5rem; }
+    .text-3xl { font-size: 1.875rem; }
+    .text-4xl { font-size: 2.25rem; }
+    .text-sm { font-size: 0.875rem; }
+    .inline-block { display: inline-block; }
+    .block { display: block; }
+    .outline-none { outline: none; }
+    .min-h-7 { min-height: 28px; }
+    .text-red-800 { color: #991b1b; }
+    .break-all { word-break: break-all; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .w-44 { width: 11rem; }
+
+    @media (max-width: 640px) {
+      .stage { padding: 16px 14px 38px; }
+      .pixel-panel { box-shadow: 4px 4px 0 #151226; }
+      .game-button { padding: 10px 12px; }
+    }
+
+    @media (min-width: 640px) {
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:p-8 { padding: 32px; }
+      .sm\:p-9 { padding: 36px; }
+      .sm\:p-10 { padding: 40px; }
+      .sm\:w-56 { width: 14rem; }
+      .sm\:gap-10 { gap: 40px; }
+    }
+  </style>
+</head>
+<body class="game-world w-full">
+  <main class="stage">
+    <!-- ==================== 1. Main Menu ==================== -->
+    <section id="menu" class="screen text-center">
+      <div class="flex items-center justify-center gap-3 mb-4">
+        <span aria-hidden="true" class="text-5xl">👾</span>
+        <span class="label-chip" style="background: rgb(241, 237, 230); color: rgb(25, 21, 43); font-size: 16px;">ภารกิจห้องทดลองพันธุศาสตร์</span>
+        <span aria-hidden="true" class="text-5xl">🧬</span>
+      </div>
+      <h1 class="logo font-extrabold max-w-4xl mx-auto" style="color: rgb(255, 226, 105); font-size: 32px;">GENETIC LAB</h1>
+      <p class="text-white font-semibold mt-5 mb-7" style="font-size: 16px;">เรียนรู้ยีน ลุยโจทย์ เก็บดาวให้ครบ 20 ข้อ!</p>
+      <div class="flex items-end justify-center gap-4 sm:gap-10 max-w-3xl mx-auto">
+        <span aria-hidden="true" class="avatar">🧑</span>
+        <div class="flex flex-col gap-4 w-44 sm:w-56 mb-2">
+          <button id="menu-start" class="game-button mint" type="button" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">▶ เริ่มเกม</button>
+          <button id="menu-saves" class="game-button gold" type="button" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">📜 เลือกเซฟเกม</button>
+          <button id="menu-exit" class="game-button coral" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">✕ ออก</button>
+        </div>
+        <span aria-hidden="true" class="avatar">👩‍🔬</span>
+      </div>
+      <div class="mt-10 text-4xl" aria-hidden="true">⭐ 🏆 ⭐</div>
+
+      <div class="lesson-board mt-8 max-w-lg mx-auto py-4 text-center" style="background: rgba(255, 255, 255, 0.12); border: 3px dashed var(--yellow);">
+        <span style="font-size: 2rem;">🧪 🧬 🔬</span>
+        <p style="color: #ffd75c; font-weight: bold; margin-top: 6px;">Offline Genetics Edition v1.0</p>
+      </div>
+    </section>
+
+    <!-- ==================== 2. Name Input ==================== -->
+    <section id="name-screen" class="screen max-w-xl mx-auto" hidden="">
+      <div class="pixel-panel p-6 sm:p-10 mt-6">
+        <div class="text-center text-5xl mb-3" aria-hidden="true">📋 👾</div>
+        <h2 class="text-center font-bold mb-5" style="color: rgb(25, 21, 43); font-size: 24px;">ตั้งชื่อผู้เล่น</h2>
+        <form id="name-form" novalidate="">
+          <label for="player-name" class="block font-semibold mb-2" style="color: rgb(25, 21, 43); font-size: 16px;">ชื่อของคุณ</label>
+          <input id="player-name" class="block w-full rounded-xl border-[3px] border-[#19152b] bg-white p-3 outline-none" autocomplete="off" maxlength="100" placeholder="กรอกชื่อผู้เล่น" style="background: rgb(255, 255, 255); color: rgb(25, 21, 43); font-size: 16px;">
+          <p class="mt-2" style="color: rgb(80, 75, 105); font-size: 16px;">ชื่อไม่เกิน 20 ตัวอักษร · เซฟได้สูงสุด 30 คน</p>
+          <p id="name-error" role="alert" class="text-red-800 font-bold min-h-7 mt-2"></p>
+          <div class="flex gap-3 mt-4">
+            <button id="name-back" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">ย้อนกลับ</button>
+            <button class="game-button mint flex-1" type="submit" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">เริ่มเล่น</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== 3. Save Selection ==================== -->
+    <section id="saves-screen" class="screen max-w-2xl mx-auto" hidden="">
+      <div class="pixel-panel p-5 sm:p-8">
+        <h2 class="font-bold mb-2" style="color: rgb(25, 21, 43); font-size: 24px;">📜 เลือกเซฟเกม</h2>
+        <p class="mb-4" style="color: rgb(80, 75, 105); font-size: 16px;">เลือกผู้เล่นเพื่อเล่นต่อ หรือดูผลของเซฟที่เล่นจบแล้ว</p>
+        <div id="save-list" class="scroll-list space-y-3 pr-2" role="list" aria-label="รายการเซฟเกม"></div>
+        <p id="save-empty" class="text-center py-10" hidden="" style="color: rgb(80, 75, 105); font-size: 16px;">ยังไม่มีเซฟเกม เริ่มเกมเพื่อสร้างเซฟแรกได้เลย!</p>
+        <div class="flex flex-wrap gap-3 mt-6">
+          <button id="saves-back" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">กลับเมนู</button>
+          <button id="saves-play" class="game-button mint flex-1" type="button" disabled="" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">เริ่มเล่น</button>
+        </div>
+      </div>
+    </section>
+
+  <!-- ==================== 4. Lesson / Tutorial ==================== -->
+    <section id="lesson-screen" class="screen max-w-3xl mx-auto" hidden="">
+      <div class="pixel-panel p-5 sm:p-9">
+        <div class="flex justify-between items-center gap-2 mb-4">
+          <span class="label-chip" style="background: rgb(241, 237, 230); color: rgb(25, 21, 43); font-size: 16px;">📖 คู่มือห้องทดลอง</span>
+          <span id="lesson-counter" class="label-chip" aria-live="polite"></span>
+        </div>
+        <h2 class="font-bold mb-5" style="color: rgb(25, 21, 43); font-size: 24px;">เตรียมตัวก่อนออกสำรวจยีน!</h2>
+        <div id="lessons" class="space-y-3">
+          <!-- หน้าที่ 1: อธิบายละเอียดสำหรับเด็ก ป.5 - ม.3 -->
+          <article class="lesson-page lesson-board">
+            <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">1. จีโนไทป์และฟีโนไทป์</h3>
+            <p class="leading-relaxed mb-3" style="color: rgb(41, 35, 59); font-size: 16px;">
+              ลองนึกภาพว่ายีนเป็นเหมือนการ์ดคำสั่งที่ได้รับจาก <b>พ่อ 1 ใบ + แม่ 1 ใบ</b> รวมกันเป็นคู่เสมอ โดยตัวอักษรพิมพ์ใหญ่ (เช่น <b>T</b>) คือ <b>ยีนเด่น</b> ที่ข่มยีนด้อยได้ แค่มีตัวใหญ่โผล่มาตัวเดียวก็แสดงลักษณะเด่นได้ ส่วนตัวอักษรพิมพ์เล็ก (เช่น <b>t</b>) คือ <b>ยีนด้อย</b> ที่ต้องอยู่คู่กันแบบ <b>tt</b> เท่านั้นถึงจะแสดงออก
+            </p>
+            <p class="leading-relaxed" style="color: rgb(41, 35, 59); font-size: 16px;">
+              <b>จีโนไทป์ (Genotype)</b> คือรูปแบบคู่ยีนที่ซ่อนอยู่ข้างใน เช่น <b>TT</b> (พันธุ์แท้เด่น), <b>Tt</b> (พันธุ์ทาง) หรือ <b>tt</b> (พันธุ์แท้ด้อย) ส่วน <b>ฟีโนไทป์ (Phenotype)</b> คือลักษณะภายนอกที่เรามองเห็น เช่น ต้นสูงหรือต้นเตี้ย
+            </p>
+            <div class="mt-5 grid grid-cols-2 gap-3 text-center font-bold">
+              <div class="label-chip">TT / Tt → 🌱 ต้นสูง</div>
+              <div class="label-chip">tt → 🌿 ต้นเตี้ย</div>
+            </div>
+          </article>
+
+          <!-- หน้าที่ 2: แผนผังลากเส้นจับคู่แบบภาพตัวอย่าง -->
+          <article class="lesson-page lesson-board" hidden="">
+            <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">2. ผสมยีนด้วยการลากเส้นจับคู่</h3>
+            <p class="leading-relaxed mb-3" style="color: rgb(41, 35, 59); font-size: 16px;">
+              เวลาผสมพันธุ์ ยีนคู่ของพ่อและแม่จะแยกออกเป็นเซลล์สืบพันธุ์ทีละตัว แล้วลากเส้นจับคู่ข้ามฝั่งกันให้ครบทุกคู่ ตัวอย่าง <b>TT × tt</b> (TT = ต้นสูงพันธุ์แท้, tt = ต้นเตี้ยพันธุ์แท้, Tt = ต้นสูงพันธุ์ทาง) จะได้ลูกรุ่นที่ 1 เป็น <b>Tt</b> ทั้งหมด
+            </p>
+            <div class="bg-white rounded-xl p-3 my-2" style="border: 2px solid var(--ink);">
+              <svg viewBox="0 0 600 250" class="w-full" style="max-height: 235px; display: block; margin: auto;" role="img" aria-label="แผนผังลากเส้นแสดงการผสมพันธุ์ของ TT กับ tt">
+                <text x="300" y="20" text-anchor="middle" font-size="13.5" font-weight="700" fill="#19152b">TT ต้นสูงพันธุ์แท้  |  tt ต้นเตี้ยพันธุ์แท้  |  Tt ต้นสูงพันธุ์ทาง</text>
+
+                <text x="16" y="64" font-size="14" font-weight="700" fill="#19152b">พ่อแม่</text>
+                <text x="205" y="64" text-anchor="middle" font-size="18" font-weight="800" fill="#19152b">TT</text>
+                <text x="395" y="64" text-anchor="middle" font-size="18" font-weight="800" fill="#19152b">tt</text>
+
+                <text x="16" y="138" font-size="13" font-weight="700" fill="#19152b">เซลล์สืบพันธุ์</text>
+                <text x="515" y="138" font-size="13" font-weight="700" fill="#19152b">เซลล์ไข่</text>
+
+                <defs>
+                  <marker id="arrow-lesson" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#19152b"/>
+                  </marker>
+                </defs>
+                <line x1="200" y1="72" x2="170" y2="108" stroke="#19152b" stroke-width="2" marker-end="url(#arrow-lesson)"/>
+                <line x1="210" y1="72" x2="240" y2="108" stroke="#19152b" stroke-width="2" marker-end="url(#arrow-lesson)"/>
+                <line x1="390" y1="72" x2="360" y2="108" stroke="#19152b" stroke-width="2" marker-end="url(#arrow-lesson)"/>
+                <line x1="400" y1="72" x2="430" y2="108" stroke="#19152b" stroke-width="2" marker-end="url(#arrow-lesson)"/>
+
+                <!-- เส้นลากจับคู่ไปยังลูกรุ่นที่ 1 ทั้ง 4 ตัว -->
+                <polyline points="168,154 168,184 180,194" fill="none" stroke="#19152b" stroke-width="2"/>
+                <polyline points="358,154 190,184 180,194" fill="none" stroke="#19152b" stroke-width="2"/>
+
+                <polyline points="168,154 252,184 260,194" fill="none" stroke="#19152b" stroke-width="2"/>
+                <polyline points="432,154 268,184 260,194" fill="none" stroke="#19152b" stroke-width="2"/>
+
+                <polyline points="242,154 332,184 340,194" fill="none" stroke="#19152b" stroke-width="2"/>
+                <polyline points="358,154 348,184 340,194" fill="none" stroke="#19152b" stroke-width="2"/>
+
+                <polyline points="242,154 412,184 420,194" fill="none" stroke="#19152b" stroke-width="2"/>
+                <polyline points="432,154 428,184 420,194" fill="none" stroke="#19152b" stroke-width="2"/>
+
+                <!-- เซลล์สืบพันธุ์ -->
+                <circle cx="168" cy="133" r="20" fill="#d9dce3" stroke="#19152b" stroke-width="2.2"/>
+                <text x="168" y="139" text-anchor="middle" font-size="16" font-weight="800" fill="#19152b">T</text>
+
+                <circle cx="242" cy="133" r="20" fill="#d9dce3" stroke="#19152b" stroke-width="2.2"/>
+                <text x="242" y="139" text-anchor="middle" font-size="16" font-weight="800" fill="#19152b">T</text>
+
+                <circle cx="358" cy="133" r="20" fill="#d9dce3" stroke="#19152b" stroke-width="2.2"/>
+                <text x="358" y="139" text-anchor="middle" font-size="16" font-weight="800" fill="#19152b">t</text>
+
+                <circle cx="432" cy="133" r="20" fill="#d9dce3" stroke="#19152b" stroke-width="2.2"/>
+                <text x="432" y="139" text-anchor="middle" font-size="16" font-weight="800" fill="#19152b">t</text>
+
+                <!-- ลูกรุ่นที่ 1 -->
+                <text x="16" y="218" font-size="14" font-weight="700" fill="#19152b">ลูกรุ่นที่ 1</text>
+
+                <circle cx="180" cy="213" r="19" fill="#e53935" stroke="#19152b" stroke-width="2.2"/>
+                <text x="180" y="219" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Tt</text>
+
+                <circle cx="260" cy="213" r="19" fill="#e53935" stroke="#19152b" stroke-width="2.2"/>
+                <text x="260" y="219" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Tt</text>
+
+                <circle cx="340" cy="213" r="19" fill="#e53935" stroke="#19152b" stroke-width="2.2"/>
+                <text x="340" y="219" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Tt</text>
+
+                <circle cx="420" cy="213" r="19" fill="#e53935" stroke="#19152b" stroke-width="2.2"/>
+                <text x="420" y="219" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Tt</text>
+              </svg>
+            </div>
+          </article>
+
+          <!-- หน้าที่ 3: อธิบายการนับช่องและคำนวณเปอร์เซ็นต์ให้ละเอียดขึ้น -->
+          <article class="lesson-page lesson-board" hidden="">
+            <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">3. อ่านผลและคำนวณเปอร์เซ็นต์</h3>
+            <p class="leading-relaxed mb-3" style="color: rgb(41, 35, 59); font-size: 16px;">
+              เมื่อได้ผลลัพธ์ครบ <b>4 แบบ</b> ให้นับจำนวนช่องที่ตรงกับสิ่งที่โจทย์ถาม แล้วหารด้วย 4 แล้วคูณ 100 (จำง่ายๆ คือ <b>1 ช่อง = 25%</b>, <b>2 ช่อง = 50%</b>, <b>3 ช่อง = 75%</b> และ <b>4 ช่อง = 100%</b>)
+            </p>
+            <p class="leading-relaxed" style="color: rgb(41, 35, 59); font-size: 16px;">
+              ตัวอย่าง <b>Tt × Tt</b> จะได้ผลลัพธ์ 4 แบบคือ <b>TT, Tt, Tt, tt</b> แบ่งเป็น <b>TT 1 ช่อง (25%)</b>, <b>Tt 2 ช่อง (50%)</b> และ <b>tt 1 ช่อง (25%)</b> จึงได้สัดส่วนจีโนไทป์ <b>TT : Tt : tt = 1 : 2 : 1</b> และเมื่อดูฟีโนไทป์ จะเป็นต้นสูง (TT + Tt) <b>3 ช่อง (75%)</b> กับต้นเตี้ย (tt) <b>1 ช่อง (25%)</b>
+            </p>
+            <div class="mt-5 text-center text-3xl" aria-hidden="true">🧬 1 : 2 : 1 ⭐</div>
+          </article>
+        </div>
+        <p id="lesson-tap-hint" class="text-center mt-5" style="color: rgb(101, 80, 164); font-size: 16px;">แตะพื้นที่บทเรียนเพื่ออ่านหน้าถัดไป →</p>
+        <button id="lesson-quiz" class="game-button mint w-full mt-5" type="button" hidden="" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">เริ่มทำแบบทดสอบ ▶</button>
+      </div>
+    </section>
+
+    <!-- ==================== 5. Quiz Screen ==================== -->
+    <section id="quiz-screen" class="screen max-w-3xl mx-auto" hidden="">
+      <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
+        <span class="label-chip">❤️ <span id="quiz-player"></span></span>
+        <span class="label-chip">🏆 <span id="quiz-score"></span></span>
+        <span class="label-chip">⭐ <span id="quiz-count"></span></span>
+      </div>
+      <div class="progress-track mb-5">
+        <div id="quiz-progress" class="progress-fill"></div>
+      </div>
+      <div class="pixel-panel p-5 sm:p-8">
+        <p id="quiz-level" class="font-bold text-[#6550a4] mb-2"></p>
+        <h2 id="quiz-question" class="font-bold leading-relaxed mb-6" style="font-size: clamp(1.15rem, 2.6vw, 1.55rem)"></h2>
+        <div id="quiz-options" class="grid sm:grid-cols-2 gap-4"></div>
+        <div id="feedback" class="lesson-board mt-6" aria-live="polite" hidden="">
+          <p id="feedback-verdict" class="font-extrabold mb-2"></p>
+          <p id="feedback-explanation"></p>
+        </div>
+        <button id="quiz-next" class="game-button gold w-full mt-5" type="button" hidden="" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">ข้อถัดไป →</button>
+      </div>
+      <div class="flex flex-wrap gap-3 mt-6">
+        <button id="quiz-save" class="game-button gold flex-1" type="button" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">💾 บันทึก / กลับเมนู</button>
+        <button id="quiz-pause" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">⏸ หยุดเกม</button>
+      </div>
+      <div id="pause-panel" class="pixel-panel p-7 text-center mt-5" hidden="">
+        <h2 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 24px;">⏸ หยุดเกมชั่วคราว</h2>
+        <p class="mb-5" style="color: rgb(80, 75, 105); font-size: 16px;">ความคืบหน้าของคุณยังอยู่ที่ข้อเดิม</p>
+        <button id="quiz-resume" class="game-button mint" type="button" style="background: rgb(140, 218, 131); color: rgb(25, 21, 43); font-size: 16px;">▶ เล่นต่อ</button>
+      </div>
+    </section>
+
+    <!-- ==================== 6. Result Screen ==================== -->
+    <section id="result-screen" class="screen max-w-3xl mx-auto" hidden="">
+      <div class="pixel-panel p-6 sm:p-10 text-center">
+        <div id="result-icon" class="text-7xl mb-2" aria-hidden="true">🏆</div>
+        <h2 class="font-bold" style="color: rgb(25, 21, 43); font-size: 24px;">ภารกิจสำเร็จ!</h2>
+        <p id="result-score" class="font-extrabold my-3" style="font-size: clamp(2.5rem, 8vw, 5rem)" aria-live="polite"></p>
+        <p id="result-rank" class="label-chip inline-block mb-7"></p>
+        <h3 class="font-bold mb-3" style="color: rgb(25, 21, 43); font-size: 19px;">📜 อันดับผู้เล่นทั้งหมด</h3>
+        <div id="leaderboard" class="scroll-list text-left space-y-2 max-w-lg mx-auto"></div>
+        <button id="result-home" class="game-button gold mt-8" type="button" style="background: rgb(255, 215, 92); color: rgb(25, 21, 43); font-size: 16px;">กลับหน้าเมนู</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== Modal, Toast & Templates ==================== -->
+  <div id="modal" class="modal-shade" hidden="">
+    <div class="pixel-panel p-6 sm:p-8 w-full max-w-md text-center" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="text-5xl mb-2" aria-hidden="true">⚠️</div>
+      <h2 id="modal-title" class="font-bold" style="color: rgb(25, 21, 43); font-size: 24px;">ยืนยันการทำรายการ</h2>
+      <p id="modal-message" class="my-5"></p>
+      <div class="flex gap-3">
+        <button id="modal-cancel" class="game-button cream flex-1" type="button" style="background: rgb(247, 240, 220); color: rgb(25, 21, 43); font-size: 16px;">ยกเลิก</button>
+        <button id="modal-confirm" class="game-button coral flex-1" type="button" style="background: rgb(250, 119, 123); color: rgb(25, 21, 43); font-size: 16px;">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 label-chip max-w-[90%] text-center" hidden=""></div>
+
+  <template id="save-template">
+    <div class="save-row flex flex-wrap items-center gap-3" role="listitem">
+      <button type="button" class="save-select flex-1 min-w-36 text-left rounded-lg p-1 focus-visible:outline">
+        <span class="save-name block font-bold"></span>
+        <span class="save-status block text-sm"></span>
+      </button>
+      <button class="game-button coral save-delete" type="button">ลบ</button>
+    </div>
+  </template>
+
+  <template id="leader-template">
+    <div class="save-row flex justify-between gap-4">
+      <span class="leader-name font-bold break-all"></span>
+      <span class="leader-score whitespace-nowrap font-bold"></span>
+    </div>
+  </template>
+
+  <script>
+    /* ==========================================================================
+       1. Question Bank (20 Questions across 4 Levels)
+       ========================================================================== */
+    const QUESTIONS = [
+      // ==================== ระดับ 1: พื้นฐานคำศัพท์ ====================
+      { level: 1, q: "ข้อใดคือความหมายของ 'จีโนไทป์' (Genotype)?", a: ["ลักษณะภายนอกที่แสดงออกมา", "รูปแบบของคู่ยีนภายในเซลล์", "จำนวนโครโมโซมในร่างกาย", "ชนิดของเซลล์สืบพันธุ์"], correct: 1, ex: "จีโนไทป์คือรูปแบบรหัสยีนภายใน เช่น TT, Tt" },
+      { level: 1, q: "ข้อใดคือความหมายของ 'ฟีโนไทป์' (Phenotype)?", a: ["ลักษณะทางกายภาพที่แสดงออกภายนอก", "คู่แอลลีลของยีน", "รหัสพันธุศาสตร์ในสาย DNA", "กระบวนการแบ่งเซลล์"], correct: 0, ex: "ฟีโนไทป์คือลักษณะที่มองเห็นหรือแสดงออก เช่น ต้นสูง, ตาสีฟ้า" },
+      { level: 1, q: "ลักษณะ \"มีติ่งหู\" เป็นยีนเด่น และ \"ไม่มีติ่งหู\" เป็นยีนด้อย ข้อใดกล่าวถึงยีนเด่นได้ถูกต้องที่สุด?", a: ["ต้องปรากฏร่วมกับยีนด้อยเสมอ", "แสดงออกได้แม้มีอัลลีลเด่นเพียงตัวเดียวในจีโนไทป์", "จะแสดงออกได้เฉพาะเมื่อเป็นพันธุ์แท้เท่านั้น", "เป็นยีนที่ถ่ายทอดผ่านเพศชายเท่านั้น"], correct: 1, ex: "ยีนเด่นมีอำนาจข่ม ขอแค่มีตัวเด่น 1 ตัว เช่น Tt ก็แสดงลักษณะเด่นทันที" },
+      { level: 1, q: "หน่วยพันธุกรรมที่ควบคุมลักษณะต่างๆ ของสิ่งมีชีวิตที่ถ่ายทอดจากพ่อแม่สู่ลูกเรียกว่าอะไร?", a: ["ยีน (Gene)", "ไรโบโซม", "คลอโรพลาสต์", "ไมโทคอนเดรีย"], correct: 0, ex: "ยีนทำหน้าที่ควบคุมลักษณะทางพันธุกรรม" },
+      { level: 1, q: "ข้อใดคือความแตกต่างที่สำคัญที่สุดระหว่างจีโนไทป์และฟีโนไทป์?", a: ["จีโนไทป์มองเห็นด้วยตาเปล่า ส่วนฟีโนไทป์ต้องตรวจ DNA", "จีโนไทป์คือรหัสยีนภายใน ส่วนฟีโนไทป์คือลักษณะที่แสดงออกภายนอก", "จีโนไทป์เปลี่ยนแปลงได้ตลอดชีวิต ส่วนฟีโนไทป์คงที่", "ไม่มีข้อแตกต่าง"], correct: 1, ex: "จีโนไทป์คือรหัส ฟีโนไทป์คือสิ่งที่แสดงผลออกมา" },
+
+      // ==================== ระดับ 2: พันธุ์แท้และพันธุ์ทาง ====================
+      { level: 2, q: "กำหนดให้ T แทนยีนเด่น (ต้นสูง) และ t แทนยีนด้อย (ต้นเตี้ย) ข้อใดคือจีโนไทป์ของ \"พันธุ์แท้เด่น\" (Homozygous Dominant)?", a: ["Tt", "tt", "TT", "T และ t"], correct: 2, ex: "TT มียีนเด่นเหมือนกันทั้งคู่" },
+      { level: 2, q: "กำหนดให้ T แทนยีนเด่น (ต้นสูง) และ t แทนยีนด้อย (ต้นเตี้ย) ข้อใดคือจีโนไทป์ของ \"พันธุ์ทาง\" (Heterozygous)?", a: ["TT", "tt", "Tt", "ไม่มีข้อถูก"], correct: 2, ex: "Tt มียีนเด่นและด้อยมารวมกัน" },
+      { level: 2, q: "กำหนดให้ T แทนยีนเด่น (ต้นสูง) และ t แทนยีนด้อย (ต้นเตี้ย) ข้อใดคือจีโนไทป์ของ \"พันธุ์แท้ด้อย\" (Homozygous Recessive)?", a: ["TT", "tt", "Tt", "Tt และ TT"], correct: 1, ex: "tt มียีนด้อยเหมือนกันทั้งคู่" },
+      { level: 2, q: "สิ่งมีชีวิตที่มีจีโนไทป์แบบ \"พันธุ์ทาง\" (Tt) จะแสดงลักษณะฟีโนไทป์ออกมาเป็นอย่างไร?", a: ["แสดงลักษณะด้อย", "แสดงลักษณะเด่น", "ผสมผสานกันกึ่งกลาง", "ไม่แสดงผลใดๆ"], correct: 1, ex: "ยีนเด่นข่มยีนด้อย ทำให้แสดงฟีโนไทป์เป็นลักษณะเด่น" },
+      { level: 2, q: "ลักษณะด้อย (เช่น ต้นเตี้ย tt) จะปรากฏออกมาเป็นฟีโนไทป์ได้เมื่อไหร่?", a: ["เมื่อเป็นพันธุ์ทางเท่านั้น", "เมื่อเป็นพันธุ์แท้ด้อยเท่านั้น", "เมื่อไหร่ก็ได้ที่มีแสงแดด", "เป็นได้ทุกกรณี"], correct: 1, ex: "ต้องเป็น tt หรือพันธุ์แท้ด้อยเท่านั้นถึงจะแสดงลักษณะด้อย" },
+
+      // ==================== ระดับ 3: คำนวณ Punnett Square พื้นฐาน ====================
+      { level: 3, q: "หากนำพืชต้นสูงพันธุ์แท้ (TT) มาผสมพันธุ์กับพืชต้นเตี้ยพันธุ์แท้ (tt) ลูกในรุ่น F1 จะมีจีโนไทป์แบบใดทั้งหมด?", a: ["TT 100%", "tt 100%", "Tt 100%", "TT 50%, tt 50%"], correct: 2, ex: "ลูกทุกตัวได้ T จากพ่อและ t จากแม่ กลายเป็น Tt พันธุ์ทาง 100%" },
+      { level: 3, q: "กำหนดให้ T แทนยีนเด่น (ต้นสูง) และ t แทนยีนด้อย (ต้นเตี้ย) หากลูกรุ่น F1 มีจีโนไทป์เป็น Tt ทั้งหมด จะแสดงฟีโนไทป์เป็นต้นสูงกี่เปอร์เซ็นต์?", a: ["0%", "25%", "50%", "100%"], correct: 3, ex: "มียีนเด่น T ควบคุมอยู่ จึงสูงทั้งหมด" },
+      { level: 3, q: "ถ้านำพืชต้นสูงพันธุ์ทาง (Tt) มาผสมกันเอง (Tt × Tt) โอกาสที่รุ่นลูกจะได้จีโนไทป์แบบ \"พันธุ์แท้เด่น\" (TT) มีกี่เปอร์เซ็นต์?", a: ["25%", "50%", "75%", "100%"], correct: 0, ex: "จากตารางสัดส่วน TT : Tt : tt คือ 1:2:1 คิดเป็น TT 25%" },
+      { level: 3, q: "กำหนดให้ T แทนยีนเด่น (ต้นสูง) และ t แทนยีนด้อย (ต้นเตี้ย) จากการผสมพันธุ์ Tt × Tt โอกาสที่รุ่นลูกจะแสดงฟีโนไทป์เป็น \"ต้นเตี้ย\" มีกี่เปอร์เซ็นต์?", a: ["25%", "50%", "75%", "0%"], correct: 0, ex: "ลักษณะต้นเตี้ยคือ tt ซึ่งมีสัดส่วน 1 ใน 4 ช่อง หรือ 25%" },
+      { level: 3, q: "ผสมพันธุ์ระหว่างพ่อแม่ที่มีจีโนไทป์ Tt และ tt ลูกที่เกิดมาจะมีโอกาสมีจีโนไทป์เป็น tt กี่เปอร์เซ็นต์?", a: ["0%", "25%", "50%", "100%"], correct: 2, ex: "ผลลัพธ์คือ Tt, Tt, tt, tt สัดส่วน tt คือ 2 ใน 4 ช่อง หรือ 50%" },
+
+      // ==================== ระดับ 4: ประยุกต์และวิเคราะห์ ====================
+      { level: 4, q: "ลักษณะ \"มีลักยิ้ม\" (D) เป็นยีนเด่น และ \"ไม่มีลักยิ้ม\" (d) เป็นยีนด้อย หากพ่อแม่มีจีโนไทป์ Dd ทั้งคู่ ลูกจะมีโอกาสไม่มีลักยิ้มคิดเป็นสัดส่วนเท่าใด?", a: ["1/4", "2/4", "3/4", "4/4"], correct: 0, ex: "dd เกิดขึ้น 1 ช่องจาก 4 ช่อง คิดเป็น 1/4 หรือ 25%" },
+      { level: 4, q: "ถ้าแม่มีจีโนไทป์ bb (ตาสีฟ้า - ยีนด้อย) และพ่อมีจีโนไทป์ Bb (ตาสีน้ำตาล - พันธุ์ทาง) ลูกมีโอกาสตาสีฟ้ากี่เปอร์เซ็นต์?", a: ["0%", "25%", "50%", "100%"], correct: 2, ex: "ผลลัพธ์จากตารางคือ Bb, Bb, bb, bb ดังนั้น bb ตาสีฟ้ามี 2 ช่อง คิดเป็น 50%" },
+      { level: 4, q: "หากต้องการให้รุ่นลูกมีโอกาสเกิดลักษณะด้อย 100% พ่อและแม่ต้องมีลักษณะจีโนไทป์ตามข้อใด?", a: ["TT x TT", "TT x tt", "Tt x Tt", "tt x tt"], correct: 3, ex: "พ่อแม่เป็นพันธุ์แท้ด้อยทั้งคู่ ลูกทุกตัวจะได้ยีนด้อยมารวมกันเป็น tt 100%" },
+      { level: 4, q: "ลักษณะทางพันธุศาสตร์ในข้อใด ที่สามารถถ่ายทอดผ่านทางเซลล์สืบพันธุ์ไปยังรุ่นลูกหลานได้จริง?", a: ["รอยแผลเป็นที่เกิดจากอุบัติเหตุทางรถยนต์", "กล้ามเนื้อแขนที่ใหญ่ขึ้นจากการออกกำลังกายอย่างหนัก", "โรคโลหิตจางธาลัสซีเมียทางพันธุกรรม", "ทักษะและความสามารถในการเล่นกีฬาเปียโน"], correct: 2, ex: "โรคทางพันธุกรรมเกิดจากความผิดปกติของยีนในเซลล์สืบพันธุ์ สามารถถ่ายทอดได้" },
+      { level: 4, q: "ข้อใดกล่าวถึงประโยชน์ของตาราง Punnett Square ได้ถูกต้องที่สุด?", a: ["ใช้คำนวณหาความน่าจะเป็นของจีโนไทป์และฟีโนไทป์ในรุ่นลูกได้อย่างแม่นยำ", "ใช้สกัดแยกสาย DNA ออกจากนิวเคลียสของเซลล์พืช", "ใช้ตรวจนับจำนวนโครโมโซมทั้งหมดในร่างกายมนุษย์", "ใช้จำลองปฏิกิริยาเคมีในการสังเคราะห์ด้วยแสง"], correct: 0, ex: "ตาราง Punnett Square ใช้คำนวณความน่าจะเป็นของการผสมยีนในรุ่นลูก" }
+    ];
+
+    /* ==========================================================================
+       2. App State & Storage Helpers
+       ========================================================================== */
+    const MAX_SAVES = 30;
+    const STORAGE_KEY = "monster-labc-genetics-saves-v1";
+    const $ = id => document.getElementById(id);
+    const screens = ["menu", "name-screen", "saves-screen", "lesson-screen", "quiz-screen", "result-screen"];
+    const levels = ["", "พื้นฐานคำศัพท์", "พันธุ์แท้และพันธุ์ทาง", "คำนวณ Punnett Square พื้นฐาน", "ประยุกต์และวิเคราะห์"];
+    const letters = ["ก", "ข", "ค", "ง"];
+
+    let saves = [];
+    let current = null;
+    let selectedId = null;
+    let lessonIndex = 0;
+    let paused = false;
+    let modalAction = null;
+    let modalReturnFocus = null;
+    let toastTimer;
+
+    function load() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        saves = Array.isArray(parsed)
+          ? parsed.filter(s => s && typeof s.name === "string" && Array.isArray(s.order) && s.order.length === 20 && Array.isArray(s.optionOrders) && s.optionOrders.length === 20).slice(0, MAX_SAVES)
+          : [];
+      } catch {
+        saves = [];
+      }
+    }
+
+    function persist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saves));
+        return true;
+      } catch {
+        toast("ไม่สามารถบันทึกเซฟในเบราว์เซอร์นี้ได้");
+        return false;
+      }
+    }
+
+    function toast(message) {
+      $("toast").textContent = message;
+      $("toast").hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { $("toast").hidden = true; }, 4200);
+    }
+
+    function show(id) {
+      screens.forEach(key => { $(key).hidden = key !== id; });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function shuffled(n) {
+      const values = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [values[i], values[j]] = [values[j], values[i]];
+      }
+      return values;
+    }
+
+    function newSave(name) {
+      const now = new Date().toISOString();
+      return {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random(),
+        name,
+        order: shuffled(20),
+        optionOrders: Array.from({ length: 20 }, () => shuffled(4)),
+        index: 0,
+        score: 0,
+        answered: false,
+        selected: null,
+        finished: false,
+        createdAt: now,
+        updatedAt: now
+      };
+    }
+
+    function rank(score) {
+      if (score === 20) return "👑 ปรมาจารย์พันธุศาสตร์";
+      if (score >= 15) return "🏆 นักพันธุศาสตร์ฝึกหัด";
+      if (score >= 9) return "🔬 นักสำรวจพันธุศาสตร์";
+      return "🌱 ผู้ฝึกหัด";
+    }
+
+    /* ==========================================================================
+       3. Modal Controls
+       ========================================================================== */
+    function openModal(message, action) {
+      modalReturnFocus = document.activeElement;
+      $("modal-message").textContent = message;
+      modalAction = action;
+      $("modal").hidden = false;
+      $("modal-cancel").focus();
+    }
+
+    function closeModal() {
+      $("modal").hidden = true;
+      modalAction = null;
+      if (modalReturnFocus && modalReturnFocus.isConnected) modalReturnFocus.focus();
+    }
+
+    $("modal-cancel").onclick = closeModal;
+    $("modal-confirm").onclick = () => {
+      const action = modalAction;
+      closeModal();
+      if (action) action();
+    };
+    $("modal").addEventListener("click", e => {
+      if (e.target === $("modal")) closeModal();
+    });
+
+    /* ==========================================================================
+       4. Menu, Name Input & Save Management
+       ========================================================================== */
+    $("menu-start").onclick = () => {
+      $("name-form").reset();
+      $("name-error").textContent = "";
+      show("name-screen");
+      $("player-name").focus();
+    };
+
+    $("menu-saves").onclick = () => {
+      selectedId = null;
+      renderSaves();
+      show("saves-screen");
+    };
+
+    $("menu-exit").onclick = () => openModal("ต้องการออกจากเกมใช่ไหม?", () => toast("คุณสามารถปิดแท็บเบราว์เซอร์นี้ได้เลยค่ะ"));
+    $("name-back").onclick = () => show("menu");
+
+    $("name-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = $("player-name").value.trim();
+      let error = "";
+
+      if (!name) error = "กรุณากรอกชื่อผู้เล่น";
+      else if ([...name].length > 20) error = "ชื่อต้องไม่เกิน 20 ตัวอักษร";
+      else if (saves.some(s => s.name.toLocaleLowerCase("th") === name.toLocaleLowerCase("th"))) error = "ชื่อนี้มีเซฟอยู่แล้ว กรุณาใช้ชื่ออื่น";
+      else if (saves.length >= MAX_SAVES) error = "มีเซฟครบ 30 คนแล้ว กรุณาลบเซฟก่อน";
+
+      $("name-error").textContent = error;
+      if (error) return;
+
+      const save = newSave(name);
+      saves.push(save);
+      if (!persist()) {
+        saves.pop();
+        return;
+      }
+
+      current = save;
+      lessonIndex = 0;
+      renderLesson();
+      show("lesson-screen");
+    });
+
+    $("saves-back").onclick = () => show("menu");
+
+    function renderSaves() {
+      const list = $("save-list");
+      const ids = new Set(saves.map(s => s.id));
+
+      [...list.children].forEach(row => {
+        if (!ids.has(row.dataset.id)) row.remove();
+      });
+
+      saves.forEach(s => {
+        let row = [...list.children].find(el => el.dataset.id === s.id);
+        if (!row) {
+          row = $("save-template").content.firstElementChild.cloneNode(true);
+          row.dataset.id = s.id;
+          row.querySelector(".save-select").onclick = () => {
+            selectedId = s.id;
+            renderSaves();
+          };
+          row.querySelector(".save-delete").onclick = () => openModal(`ต้องการลบเซฟของ ${s.name} ใช่ไหม?`, () => {
+            saves = saves.filter(item => item.id !== s.id);
+            if (selectedId === s.id) selectedId = null;
+            persist();
+            renderSaves();
+            toast("ลบเซฟแล้ว");
+          });
+          list.appendChild(row);
+        }
+
+        row.querySelector(".save-name").textContent = s.name;
+        row.querySelector(".save-status").textContent = s.finished
+          ? `เล่นจบ · ${s.score}/20 คะแนน`
+          : `ยังไม่จบ · ข้อ ${Math.min(s.index + 1, 20)}/20`;
+        row.querySelector(".save-select").setAttribute("aria-label", `เลือกเซฟ ${s.name} ${s.finished ? "เล่นจบ" : "ยังไม่จบ"}`);
+        row.querySelector(".save-select").setAttribute("aria-pressed", String(selectedId === s.id));
+        row.classList.toggle("active", selectedId === s.id);
+      });
+
+      $("save-empty").hidden = saves.length > 0;
+      $("saves-play").disabled = !selectedId;
+    }
+
+    $("saves-play").onclick = () => {
+      const save = saves.find(s => s.id === selectedId);
+      if (!save) return;
+      current = save;
+      if (save.finished) {
+        renderResult();
+        show("result-screen");
+      } else {
+        paused = false;
+        renderQuiz();
+        show("quiz-screen");
+      }
+    };
+
+    /* ==========================================================================
+       5. Lesson Slideshow
+       ========================================================================== */
+    function renderLesson() {
+      document.querySelectorAll(".lesson-page").forEach((page, i) => {
+        page.hidden = i !== lessonIndex;
+      });
+      $("lesson-counter").textContent = `${lessonIndex + 1} / 3`;
+      $("lesson-tap-hint").hidden = lessonIndex === 2;
+      $("lesson-quiz").hidden = lessonIndex !== 2;
+    }
+
+    $("lesson-screen").addEventListener("click", e => {
+      if (e.target.closest("button")) return;
+      if (lessonIndex < 2) {
+        lessonIndex++;
+        renderLesson();
+      }
+    });
+
+    $("lesson-quiz").onclick = () => {
+      paused = false;
+      renderQuiz();
+      show("quiz-screen");
+    };
+
+    /* ==========================================================================
+       6. Quiz Flow & Scoring
+       ========================================================================== */
+    function renderQuiz() {
+      if (!current || current.finished) return;
+
+      const q = QUESTIONS[current.order[current.index]];
+      const optionOrder = current.optionOrders[current.index];
+
+      $("quiz-player").textContent = current.name;
+      $("quiz-score").textContent = `${current.score}/20`;
+      $("quiz-count").textContent = `ข้อ ${current.index + 1}/20`;
+      $("quiz-progress").style.width = `${current.index / 20 * 100}%`;
+      $("quiz-level").textContent = `ระดับ ${q.level} · ${levels[q.level]}`;
+      $("quiz-question").textContent = q.q;
+
+      const box = $("quiz-options");
+      box.replaceChildren();
+
+      optionOrder.forEach((originalIndex, displayIndex) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "answer";
+        btn.textContent = `${letters[displayIndex]}. ${q.a[originalIndex]}`;
+        btn.setAttribute("aria-label", `ตัวเลือก ${letters[displayIndex]} ${q.a[originalIndex]}`);
+        btn.onclick = () => answer(originalIndex);
+
+        if (current.answered) {
+          btn.disabled = true;
+          if (originalIndex === q.correct) btn.classList.add("correct");
+          else if (originalIndex === current.selected) btn.classList.add("wrong");
+        }
+
+        box.appendChild(btn);
+      });
+
+      $("feedback").hidden = !current.answered;
+      if (current.answered) {
+        $("feedback-verdict").textContent = current.selected === q.correct
+          ? "✅ ถูกต้อง! เยี่ยมมาก"
+          : `❌ ยังไม่ถูก · คำตอบที่ถูกคือ ${letters[optionOrder.indexOf(q.correct)]}. ${q.a[q.correct]}`;
+        $("feedback-explanation").textContent = q.ex;
+      }
+
+      $("quiz-next").hidden = !current.answered;
+      $("pause-panel").hidden = !paused;
+      $("quiz-options").style.pointerEvents = paused ? "none" : "";
+      $("quiz-next").disabled = paused;
+      $("quiz-pause").hidden = paused;
+    }
+
+    function answer(originalIndex) {
+      if (!current || current.answered || paused) return;
+      const q = QUESTIONS[current.order[current.index]];
+      current.selected = originalIndex;
+      current.answered = true;
+      if (originalIndex === q.correct) current.score++;
+      current.updatedAt = new Date().toISOString();
+      persist();
+      renderQuiz();
+      $("quiz-next").focus();
+    }
+
+    function nextQuestion() {
+      if (!current || !current.answered || paused) return;
+      if (current.index === 19) {
+        current.finished = true;
+        current.updatedAt = new Date().toISOString();
+        persist();
+        renderResult();
+        show("result-screen");
+      } else {
+        current.index++;
+        current.answered = false;
+        current.selected = null;
+        current.updatedAt = new Date().toISOString();
+        persist();
+        renderQuiz();
+      }
+    }
+
+    $("quiz-next").onclick = nextQuestion;
+    $("quiz-save").onclick = () => {
+      if (!current) return;
+      current.updatedAt = new Date().toISOString();
+      if (persist()) {
+        show("menu");
+        toast("บันทึกความคืบหน้าแล้ว");
+      }
+    };
+    $("quiz-pause").onclick = () => {
+      paused = true;
+      renderQuiz();
+      $("quiz-resume").focus();
+    };
+    $("quiz-resume").onclick = () => {
+      paused = false;
+      renderQuiz();
+      $("quiz-pause").focus();
+    };
+
+    /* ==========================================================================
+       7. Result Screen, Leaderboard & Keyboard Shortcuts
+       ========================================================================== */
+    function renderResult() {
+      $("result-icon").textContent = current.score === 20 ? "👑" : current.score >= 15 ? "🏆" : "⭐";
+      $("result-score").textContent = `${current.score}/20`;
+      $("result-rank").textContent = rank(current.score);
+
+      const board = $("leaderboard");
+      board.replaceChildren();
+
+      const ordered = [...saves].sort(
+        (a, b) => Number(b.finished) - Number(a.finished) || b.score - a.score || a.name.localeCompare(b.name, "th")
+      );
+
+      ordered.forEach((s, i) => {
+        const row = $("leader-template").content.firstElementChild.cloneNode(true);
+        row.querySelector(".leader-name").textContent = `${i + 1}. ${s.name}${s.id === current.id ? " ← คุณ" : ""}`;
+        row.querySelector(".leader-score").textContent = s.finished ? `${s.score}/20` : "ยังไม่จบ";
+        board.appendChild(row);
+      });
+    }
+
+    $("result-home").onclick = () => show("menu");
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if (!$("modal").hidden) {
+          e.preventDefault();
+          closeModal();
+        } else if (!$("quiz-screen").hidden) {
+          e.preventDefault();
+          paused = !paused;
+          renderQuiz();
+          (paused ? $("quiz-resume") : $("quiz-pause")).focus();
+        }
+      } else if (e.key === "Enter" && !$("quiz-screen").hidden && current?.answered && !paused && document.activeElement.tagName !== "BUTTON") {
+        e.preventDefault();
+        nextQuestion();
+      }
+    });
+
+    load();
+    show("menu");
+  </script>
+</body>
+</html>
